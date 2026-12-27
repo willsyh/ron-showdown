@@ -114,6 +114,96 @@ local text = {
 		"Left a ranked match: -%d rating, now %d",
 	},
 	sound = { "Suara", "Sound" },
+	guide = { "Panduan", "Guide" },
+	yakuList = { "Daftar yaku", "Yaku list" },
+	yakuAbout = {
+		"Yaku yang paling sering muncul. Han adalah nilainya: makin banyak han, makin besar poinnya. Nilai yaku dijumlahkan.",
+		"The most common yaku. Han is their value: more han, more points. The values of several yaku add up.",
+	},
+	hanClosed = { "%d han, hanya tangan tertutup", "%d han, closed hand only" },
+	hanBoth = { "%d han", "%d han" },
+	hanOpen = { "%d han, terbuka %d han", "%d han, open %d han" },
+	right = { "Benar!", "Right!" },
+	wrong = { "Belum tepat.", "Not quite." },
+	tryAgain = { "Coba pilihan lain.", "Try another one." },
+	back = { "Kembali", "Back" },
+	next = { "Berikutnya", "Next" },
+	practice = { "Latihan di meja Klasik", "Practise at a Classic table" },
+	backToTable = { "Kembali ke meja", "Back to the table" },
+	newHere = { "Baru main mahjong?", "New to mahjong?" },
+	newHereAbout = {
+		"Delapan pelajaran singkat, lalu latihan dengan pelatih.",
+		"Eight short lessons, then practice with a coach.",
+	},
+	learn = { "Belajar", "Learn" },
+	iKnow = { "Sudah bisa", "I know how" },
+	coachOn = { "Pelatih: menyala", "Coach: on" },
+	coachOff = { "Pelatih: mati", "Coach: off" },
+	coachHidden = {
+		"Pelatih dimatikan. Nyalakan lagi lewat Panduan.",
+		"Coach is off. Turn it back on in the Guide.",
+	},
+	coachClassic = { "Pelatih hanya ada di meja Klasik.", "The coach only sits at Classic tables." },
+	do_discard = { "Buang %s", "Discard %s" },
+	do_riichi = { "Tekan Riichi, lalu buang %s", "Press Riichi, then discard %s" },
+	do_tsumo = { "Tekan Tsumo, kamu menang!", "Press Tsumo, you win!" },
+	do_ron = { "Tekan Ron, kamu menang!", "Press Ron, you win!" },
+	do_pon = { "Ambil dengan Pon", "Take it with Pon" },
+	do_chi = { "Ambil dengan Chi", "Take it with Chi" },
+	do_ankan = { "Tekan Kan", "Press Kan" },
+	do_pass = { "Tekan Lewat", "Press Pass" },
+	do_kyuushu = { "Tekan Ulang ronde", "Press Redeal" },
+	why_locked = {
+		"Setelah Riichi, ubin yang baru diambil selalu dibuang.",
+		"After Riichi you always discard the tile you just drew.",
+	},
+	why_riichi = {
+		"Tanganmu kurang satu ubin. Riichi memberi yaku.",
+		"You are one tile from winning. Riichi gives you a yaku.",
+	},
+	why_noYaku = {
+		"Ubinmu lengkap, tapi belum ada yaku, jadi belum boleh menang.",
+		"Your tiles are complete but have no yaku, so you cannot win yet.",
+	},
+	why_ready = { "Setelah ini tanganmu kurang satu ubin.", "After this you are one tile from winning." },
+	why_danger = {
+		"Ada lawan yang Riichi. Ubin ini paling aman dibuang.",
+		"Someone has called Riichi. This is the safest tile to throw.",
+	},
+	why_honor = {
+		"Sendirian, dan angin atau naga tidak bisa jadi urutan.",
+		"It stands alone, and winds and dragons cannot form runs.",
+	},
+	why_lonely = { "Tidak ada ubin lain yang dekat dengannya.", "No other tile of yours is close to it." },
+	why_best = {
+		"Ini menyisakan paling banyak ubin yang bisa menolongmu.",
+		"This leaves the most tiles that can help you.",
+	},
+	why_ponYaku = { "Kembar tiga ini langsung memberi yaku.", "This triplet gives you a yaku right away." },
+	why_call = {
+		"Melengkapi satu set, dan yaku-mu tetap bisa jadi.",
+		"It completes a set, and you can still make a yaku.",
+	},
+	why_passClosed = {
+		"Tanganmu tetap tertutup, jadi nanti bisa Riichi.",
+		"Your hand stays closed, so you can call Riichi later.",
+	},
+	why_pass = { "Ubin ini tidak menolong tanganmu.", "This tile does not help your hand." },
+	why_tsumo = { "Kamu mengambil sendiri ubin kemenanganmu.", "You drew the winning tile yourself." },
+	why_ron = { "Lawan membuang ubin kemenanganmu.", "An opponent threw your winning tile." },
+	why_ankan = {
+		"Empat ubin sama. Kamu dapat satu ubin tambahan.",
+		"Four of a kind. You draw one more tile.",
+	},
+	why_kyuushu = {
+		"Tangan awalmu terlalu sulit. Ronde bisa diulang gratis.",
+		"This starting hand is too hard. You may redeal for free.",
+	},
+	steps = { "%d ubin lagi sampai siap menang.", "%d more tiles until you are ready to win." },
+	dragon32 = { "Putih", "White" },
+	dragon33 = { "Hijau", "Green" },
+	dragon34 = { "Merah", "Red" },
+	dragonName = { "Naga %s", "%s Dragon" },
 }
 
 local yaku = {
@@ -187,6 +277,21 @@ end
 local WINDS = { "east", "south", "west", "north" }
 function Locale.wind(kind)
 	return Locale.t(WINDS[kind - 27])
+end
+
+-- A wind or dragon, short.
+function Locale.honor(kind)
+	return kind < 32 and Locale.wind(kind) or Locale.t("dragon" .. kind)
+end
+
+local SUITS = { "Man", "Pin", "Sou" }
+function Locale.tile(kind)
+	if kind >= 32 then
+		return Locale.t("dragonName", Locale.honor(kind))
+	elseif kind >= 28 then
+		return Locale.wind(kind)
+	end
+	return `{(kind - 1) % 9 + 1} {SUITS[(kind - 1) // 9 + 1]}`
 end
 
 function Locale.number(n)

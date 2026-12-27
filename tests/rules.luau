@@ -251,5 +251,135 @@ do -- what is sold and chosen matches what the server knows
 	check("six emotes", emotes, 6)
 end
 
+do -- the guide teaches only what the rules agree with
+	local Lessons = require("../src/shared/Lessons")
+	local function score(text, win, how)
+		local ctx = {
+			counts = counts(text),
+			melds = {},
+			winKind = Tiles.parse(win)[1],
+			seatWind = 29,
+			roundWind = 28,
+		}
+		ctx.tsumo = false
+		for k, v in how or {} do
+			ctx[k] = v
+		end
+		return Yaku.evaluate(ctx)
+	end
+	local function isSet(text)
+		local k = Tiles.parse(text)
+		table.sort(k)
+		return k[1] == k[2] and k[2] == k[3]
+			or k[3] < 28
+				and Tiles.suit(k[1]) == Tiles.suit(k[3])
+				and k[2] == k[1] + 1
+				and k[3] == k[1] + 2
+	end
+	for _, y in Lessons.yaku do
+		local r = score(y.hand, y.win, y.how)
+		local han
+		for _, got in r and r.yaku or {} do
+			if got.id == y.id then
+				han = got.han
+			end
+		end
+		check(`guide: example of {y.id}`, han, y.closed)
+	end
+	local seen = {}
+	for _, l in Lessons.list do
+		local q = l.quiz
+		seen[l.id] = q
+		if q.pick ~= "hand" then
+			check(`guide: {l.id} has its answer`, q.pick[q.answer] ~= nil, true)
+		end
+		if q.hand and q.pick ~= "hand" then
+			local waits = Shanten.waits(counts(q.hand), 0)
+			for i, tile in q.pick do
+				local wins = table.find(waits, Tiles.parse(tile)[1]) ~= nil
+				check(`guide: {l.id} choice {tile}`, wins, i == q.answer)
+			end
+		end
+	end
+	for i, set in seen.sets.pick do
+		check(`guide: {set} is a set`, isSet(set), i ~= seen.sets.answer)
+	end
+	for i, text in seen.yaku.pick do
+		local r = score(text, "8p")
+		check(`guide: {text} is tanyao`, r ~= nil and r.yaku[1].id == "tanyao", i == seen.yaku.answer)
+	end
+	check("guide: dora after 9", Tiles.doraOf(27), Tiles.parse(seen.score.pick[seen.score.answer])[1])
+	local turn = counts(seen.turn.hand)
+	local best, lowest = {}, 9
+	for k = 1, 34 do
+		if turn[k] > 0 then
+			turn[k] -= 1
+			local now = Shanten.of(turn, 0)
+			turn[k] += 1
+			if now < lowest then
+				best, lowest = { k }, now
+			elseif now == lowest then
+				table.insert(best, k)
+			end
+		end
+	end
+	check("guide: the discard to teach", table.concat(best, ","), tostring(Tiles.parse(seen.turn.answer)[1]))
+end
+
+do -- the coach only ever suggests legal moves, for a whole game against itself
+	local Coach = require("../src/shared/Coach")
+	local why, asked, illegal = {}, 0, 0
+	for game = 1, 30 do
+		math.randomseed(game)
+		local r = Round.new({ dealer = 1, random = math.random })
+		for _ = 1, 400 do
+			if r.phase == "over" then
+				break
+			end
+			local moves = {}
+			for s = 1, 4 do
+				if r:legal(s) then
+					local seats = {}
+					for o = 1, 4 do
+						seats[o] = {
+							hand = o == s and r.hands[o] or nil,
+							melds = r.melds[o],
+							discards = r.discards[o],
+							riichi = r.riichi[o] or false,
+							wind = r:seatWind(o),
+						}
+					end
+					moves[s] = Coach.advise({
+						you = s,
+						seats = seats,
+						phase = r.phase,
+						dora = r:doraIndicators(),
+						legal = r:legal(s),
+						claimTile = r.phase == "claim" and r.claim.tile or nil,
+					})
+				end
+			end
+			for s = 1, 4 do
+				if moves[s] and r:legal(s) then
+					asked += 1
+					why[moves[s].why or "?"] = true
+					if not r:apply(s, moves[s]) then
+						illegal += 1
+					end
+				end
+			end
+		end
+		check(`coach: game {game} ends`, r.phase, "over")
+	end
+	check("coach: illegal advice", illegal, 0)
+	check("coach: unexplained advice", why["?"], nil)
+	local list = {}
+	for k in why do
+		table.insert(list, k)
+	end
+	table.sort(list)
+	print(`coach: {asked} pieces of advice, reasons: {table.concat(list, " ")}`)
+end
+
 print(`{passed} passed, {failed} failed`)
 process.exit(failed > 0 and 1 or 0)

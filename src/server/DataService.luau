@@ -40,6 +40,7 @@ local function fresh()
 		yakuman = 0,
 		streak = 0,
 		crowns = 0,
+		coach = "auto", -- or "on" or "off", once the player has chosen
 		equipped = table.clone(Catalog.defaults),
 	}
 end
