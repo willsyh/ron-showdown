@@ -51,7 +51,8 @@
         "ClockTime": 17.7,
         "ExposureCompensation": 0.15,
         "GlobalShadows": true,
-        "LightingStyle": "Realistic"
+        "LightingStyle": "Realistic",
+        "Technology": "Future"
       }
     }
   }

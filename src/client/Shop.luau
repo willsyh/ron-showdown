@@ -194,16 +194,21 @@ local function previewTable(item)
 			)
 		end
 	end
-	local dragon = item.aura == "dragon" and Dragon.guardian(world, item.felt, item.trim)
+	local dragon
+	local last = 0
 	animate = function(t)
 		local a = t * 0.35
 		camera.CFrame =
 			CFrame.lookAt(Vector3.new(math.sin(a) * 19, 10.5, math.cos(a) * 19), Vector3.new(0, -1, 0))
+		if item.aura == "dragon" then
+			dragon = dragon or Dragon.guardian(world) -- nil until its mesh has loaded
+		end
 		if dragon then
 			dragon:pose(function(back)
 				return Dragon.rim(t * 1.5, back)
-			end)
+			end, math.clamp(t - last, 0, 0.1))
 		end
+		last = t
 	end
 end
 

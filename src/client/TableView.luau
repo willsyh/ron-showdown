@@ -317,16 +317,21 @@ local function auraNeon(self, folder, skin)
 	end
 end
 
-local function auraDragon(self, folder, skin)
-	local Dragon = require("./Dragon")
-	local d = Dragon.guardian(folder, skin.felt, skin.trim)
-	if not d then
-		return
-	end
+local function auraDragon(self, folder)
+	local Dragon, Blaze = require("./Dragon"), require("./Blaze")
+	local d, blaze
+	local last = 0
 	self.auraStep = function(t)
-		d:pose(function(back)
-			return self.center * Dragon.rim(t, back)
-		end)
+		d = d or Dragon.guardian(folder) -- nil until its mesh has loaded
+		if d then
+			-- A low fire, so the tiles stay easy to read
+			blaze = blaze or Blaze.new(d, { every = 4, rate = 9, glow = 0.9, light = 3.5 })
+			blaze:step(math.clamp(t - last, 0, 0.1))
+			d:pose(function(back)
+				return self.center * Dragon.rim(t, back)
+			end, math.clamp(t - last, 0, 0.1))
+		end
+		last = t
 	end
 end
 

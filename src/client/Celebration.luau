@@ -13,6 +13,7 @@ local TableView = require("./TableView")
 local Materials = require("./Materials")
 local MeshLibrary = require("./MeshLibrary")
 local Dragon = require("./Dragon")
+local Blaze = require("./Blaze")
 local Audio = require("./Audio")
 local Fx = require("./Fx")
 
@@ -404,42 +405,65 @@ local FLIGHT = {
 	{ 1.75, Vector3.new(5.2, 9.8, -2.2) },
 	{ 2.3, Vector3.new(10.2, 10.2, 4.6) },
 	{ 2.8, Vector3.new(7.6, 6.6, 12.4) },
-	{ 3.3, Vector3.new(1.0, 2.2, 15.6) },
-	{ 3.62, Vector3.new(-1.0, 3.6, 14.6) },
-	{ 3.92, Vector3.new(0, 7.6, 12.8) },
-	{ 4.2, Vector3.new(0, 11.6, 10.4) },
-	{ 4.5, Vector3.new(0, 8.6, 6.4) },
-	{ 5.5, Vector3.new(0, 8.4, 6.1) },
-	{ 5.86, Vector3.new(0, 10.4, 9.0) },
+	{ 3.3, Vector3.new(1.4, 3.2, 15.4) },
+	{ 3.7, Vector3.new(-0.6, 5.0, 14.2) },
+	{ 4.0, Vector3.new(0, 7.8, 12.0) },
+	{ 4.2, Vector3.new(0, 9.4, 10.6) },
+	{ 4.32, Vector3.new(0, 9.7, 10.3) },
+	{ 4.7, Vector3.new(0, 8.4, 7.4) },
+	{ 5.5, Vector3.new(0, 8.0, 6.6) },
+	{ 5.86, Vector3.new(0, 9.4, 8.4) },
 	{ 6.25, Vector3.new(0, 3.0, -1.4) },
 }
 local FLIGHT_SECONDS = 6.3
--- Slow motion as it breaks out and as the jaws close; Config.YAKUMAN_SECONDS holds the real length.
+-- How fast the scene runs: slow motion as it breaks out, a heavy glide around the table, a long silent stare before
+-- the roar, and slow again as the jaws close. Config.YAKUMAN_SECONDS holds the real length.
 local FLIGHT_SPEED = {
-	{ 1.0, 1 },
+	{ 0.98, 1 },
 	{ 1.06, 0.26 },
 	{ 1.26, 0.26 },
-	{ 1.38, 1 },
-	{ 6.02, 1 },
-	{ 6.08, 0.4 },
+	{ 1.5, 0.78 },
+	{ 3.1, 0.72 },
+	{ 3.7, 0.55 },
+	{ 4.18, 0.26 },
+	{ 4.22, 0.13 },
+	{ 4.3, 0.13 },
+	{ 4.4, 0.8 },
+	{ 5.4, 0.8 },
+	{ 5.7, 0.55 },
+	{ 6.02, 0.95 },
+	{ 6.1, 0.4 },
 	{ 6.2, 0.4 },
-	{ 6.24, 1 },
+	{ 6.26, 1 },
+}
+-- How hard the aura burns: it bursts out in flames, smoulders while it stares, and flares up with the roar.
+local HEAT = {
+	{ 0.9, 0.6 },
+	{ 1.05, 1.9 },
+	{ 1.8, 0.75 },
+	{ 3.4, 0.5 },
+	{ 4.05, 0.6 },
+	{ 4.28, 0.5 },
+	{ 4.34, 2.6 },
+	{ 5.3, 2.2 },
+	{ 5.7, 1 },
+	{ 6.0, 1.7 },
 }
 local JAWS = {
 	{ 0, 0.1 },
 	{ 1.0, 0.1 },
 	{ 1.2, 0.9 },
 	{ 1.8, 0.75 },
-	{ 2.1, 0.12 },
-	{ 3.9, 0.12 },
-	{ 4.4, 0.8 },
-	{ 5.5, 0.72 },
-	{ 5.8, 0.25 },
-	{ 6.12, 0.9 },
-	{ 6.27, 0.9 },
+	{ 2.3, 0.12 },
+	{ 4.29, 0.12 },
+	{ 4.46, 0.9 },
+	{ 5.4, 0.78 },
+	{ 5.75, 0.2 },
+	{ 6.08, 0.9 },
+	{ 6.25, 0.9 },
 	{ 6.3, 0.1 },
 }
-local AIM = { { 0, 0 }, { 3.2, 0 }, { 3.8, 1 }, { 6.3, 1 } }
+local AIM = { { 0, 0 }, { 2.9, 0 }, { 3.9, 1 }, { 6.3, 1 } }
 
 local function catmull(list, t)
 	local n = #list
@@ -459,14 +483,7 @@ end
 
 local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 	local ember, flameColor = Color3.fromRGB(255, 96, 24), Color3.fromRGB(255, 148, 60)
-	local d = Dragon.new(
-		Fx.folder,
-		1.02,
-		Color3.fromRGB(104, 18, 20),
-		Color3.fromRGB(138, 90, 42),
-		30,
-		{ heavy = true, shadows = true }
-	)
+	local d = Dragon.new(Fx.folder, 30, { shadows = true, glow = 1.3 })
 	if not d then
 		return
 	end
@@ -475,9 +492,21 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 	d.up = seatCF:VectorToWorldSpace(Vector3.new(0, 1, 0.45)).Unit
 
 	-- The road the head takes, by distance, so the body can follow in its track.
+	local rough = {}
+	for i = 0, FLIGHT_SECONDS * 60 do
+		rough[i + 1] = catmull(FLIGHT, i / 60)
+	end
+	for _ = 1, 24 do -- rounds the corners; the dive at the lens and the way up through the table stay
+		local before = rough[60]
+		for i = 61, #rough - 1 do
+			local here = rough[i]
+			rough[i] = (before + here * 2 + rough[i + 1]) / 4
+			before = here
+		end
+	end
 	local road, length = {}, { 0 }
 	for i = 0, FLIGHT_SECONDS * 60 do
-		road[i + 1] = catmull(FLIGHT, i / 60)
+		road[i + 1] = rough[i + 1]
 		if i > 0 then
 			length[i + 1] = length[i] + (road[i + 1] - road[i]).Magnitude
 		end
@@ -499,8 +528,8 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 		return road[lo]:Lerp(road[hi], gap > 1e-4 and math.clamp((s - length[lo]) / gap, 0, 1) or 0)
 	end
 
-	-- Fire in the throat, and an aura of heat around the head and along the body
-	local throat = Fx.anchor(seatCF, FLIGHT_SECONDS + 2)
+	-- Fire in the throat, and an aura of it along the body
+	local throat = Fx.anchor(seatCF, Config.YAKUMAN_SECONDS + 3)
 	local breath = Fx.fire(throat, 1.35, 10, 38)
 	for _, e in breath do
 		e.EmissionDirection = Enum.NormalId.Front
@@ -508,41 +537,19 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 	local glow = Instance.new("PointLight")
 	glow.Color, glow.Range, glow.Brightness = flameColor, 24, 1.5
 	glow.Parent = throat
-	local rim = Fx.anchor(seatCF, FLIGHT_SECONDS + 2)
+	local rim = Fx.anchor(seatCF, Config.YAKUMAN_SECONDS + 3)
 	local rimLight = Instance.new("SpotLight")
 	rimLight.Color, rimLight.Range, rimLight.Angle, rimLight.Brightness =
 		Color3.fromRGB(255, 226, 200), 40, 75, 3
 	rimLight.Shadows, rimLight.Face = true, Enum.NormalId.Front
 	rimLight.Parent = rim
-	local aura = Instance.new("Highlight")
-	aura.FillTransparency, aura.OutlineColor, aura.OutlineTransparency = 1, ember, 0.6
-	aura.DepthMode = Enum.HighlightDepthMode.Occluded
 	local model = Instance.new("Model")
 	model.Parent = Fx.folder
-	for i, e in d.parts do
-		e.part.Parent = model
-		if e.part.Name == "dragon_segment" and i % 4 == 0 then
-			local heat = Fx.emitter(e.part, {
-				tex = "fire",
-				Color = ColorSequence.new(Color3.fromRGB(255, 170, 60), Color3.fromRGB(180, 24, 8)),
-				Size = Fx.seq(0, 0.5, 0.4, 1.3, 1, 0.2),
-				Transparency = Fx.seq(0, 1, 0.25, 0.55, 1, 1),
-				Lifetime = NumberRange.new(0.5, 1),
-				Speed = NumberRange.new(0.5, 2),
-				SpreadAngle = Vector2.new(180, 180),
-				Acceleration = Vector3.new(0, 6, 0),
-				Rotation = NumberRange.new(0, 360),
-				Brightness = 2.5,
-				LightEmission = 0.9,
-				Rate = 12,
-			})
-			heat.Enabled = true
-			local l = Instance.new("PointLight")
-			l.Color, l.Range, l.Brightness = ember, 9, 1.4
-			l.Parent = e.part
-		end
-	end
-	aura.Parent = model
+	d.part.Parent = model
+	local blaze = Blaze.new(
+		d,
+		{ every = 2, rate = 13, glow = 1.5, light = 11, mane = true, smoke = true, outline = true }
+	)
 
 	Audio.play("riser", 0.9, 0.6)
 	Audio.play("deepBoom", 0.6, 0.6)
@@ -564,7 +571,8 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 				-- Out through the table
 				Audio.play("slam", 1, 0.7)
 				Audio.play("thunder", 1, 0.8)
-				Audio.play("screech", 1, 0.95)
+				Audio.play("roarThunder", 0.7, 0.8, true)
+				Audio.play("snarl", 0.7, 0.7, true)
 				Fx.shake(1)
 				Fx.flash(ember, 0.3, 0.6)
 				local burst = Fx.anchor(view.center * CFrame.new(0, 0.2, 0), 2.5)
@@ -604,25 +612,32 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 			end,
 		},
 		{
-			3.8,
+			3.45,
 			function()
-				Audio.play("riser", 0.7, 1.1)
+				-- A growl from deep in the chest while it rises and stares
+				Audio.play("growl", 1, 0.85, true)
 			end,
 		},
 		{
-			4.2,
+			3.8,
+			function()
+				Audio.play("riser", 0.5, 0.7)
+			end,
+		},
+		{
+			4.31,
 			function()
 				-- The roar, then the fire
-				Audio.play("screech", 1, 1.12)
-				Audio.play("roar", 1, 0.7)
-				Audio.play("growl", 1, 0.62)
+				Audio.play("roar", 0.75, 0.74, true)
+				Audio.play("roarDeep", 0.6, 0.8, true)
+				Audio.play("roarThunder", 0.4, 0.7, true)
 				Audio.play("deepBoom", 1, 0.8)
 				Fx.shake(1)
 				Fx.punch(12)
 			end,
 		},
 		{
-			4.4,
+			4.5,
 			function()
 				Audio.play("fire", 1, 0.9)
 				for _, e in breath do
@@ -644,9 +659,8 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 		{
 			6.0,
 			function()
-				Audio.play("growl", 1, 0.8)
-				Audio.play("roar", 1, 0.95)
-				Audio.play("screech", 0.9, 1.25)
+				Audio.play("snarl", 1, 0.8, true)
+				Audio.play("roarThunder", 0.7, 0.9, true)
 			end,
 		},
 		{
@@ -673,12 +687,12 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 		{ 2.3, Vector3.new(-7.5, 2.8, -14.0), Vector3.new(3, 7.4, 2), 62, 2 },
 		{ 3.1, Vector3.new(-4.0, 2.6, -13.0), Vector3.new(3, 5.0, 7), 56, -4 },
 		{ 3.35, Vector3.new(-5.4, 1.0, -5.2), Vector3.new(1.5, 4.0, 11), 66, -2, cut = true },
-		-- It rears up behind the winner, wings filling the frame
-		{ 3.9, Vector3.new(-0.6, 0.9, -5.6), Vector3.new(0, 6.6, 10), 72, 3 },
-		{ 4.25, Vector3.new(0, 0.8, -5.0), Vector3.new(0, 8.4, 9.6), 78, 0 },
-		{ 4.55, Vector3.new(0, 1.0, -5.9), Vector3.new(0, 6.6, 8), 74, 0 },
-		{ 4.95, Vector3.new(-5.8, 1.2, -5.2), Vector3.new(0, 5.4, 5), 76, -7, cut = true },
-		{ 5.5, Vector3.new(-5.0, 1.0, -5.8), Vector3.new(0, 5.8, 5.6), 68, -3 },
+		-- It rears up behind the winner, its coils filling the frame
+		{ 3.8, Vector3.new(-6.2, 1.2, -3.6), Vector3.new(0.4, 6.0, 9.5), 66, 0 },
+		{ 4.3, Vector3.new(-5.2, 1.9, -0.6), Vector3.new(0.4, 7.6, 9.6), 60, -3 },
+		{ 4.45, Vector3.new(-5.4, 1.7, -2.4), Vector3.new(0.4, 6.4, 7.4), 74, -5 },
+		{ 4.95, Vector3.new(-5.8, 1.4, -4.2), Vector3.new(0.6, 5.8, 5.6), 74, -6 },
+		{ 5.5, Vector3.new(-5.0, 1.2, -4.8), Vector3.new(0.4, 6.0, 5.8), 68, -3 },
 		{ 5.55, Vector3.new(0, 1.6, -5.2), "head", 54, 3, cut = true },
 		{ 6.3, Vector3.new(0, 1.7, -5.9), "head", 80, 0 },
 	}
@@ -697,31 +711,34 @@ local function dragonFlight(view, seatCF, set, setCamera, cancelled)
 		end
 		if t < 1 then
 			Fx.shake(dt * (1.6 + t * 1.6)) -- the ground trembles before it breaks
-		elseif t > 4.3 and t < 5.5 then
+		elseif t > 4.35 and t < 5.5 then
 			Fx.shake(dt * 2.4)
 		end
 
 		local step = 1 + math.min(t, FLIGHT_SECONDS) * 60
 		local index = math.min(math.floor(step), #length - 1)
 		local travelled = length[index] + (length[index + 1] - length[index]) * (step - index)
-		d.jaw = speed(JAWS, t) + (t > 4.3 and t < 5.5 and math.sin(t * 46) * 0.05 or 0)
-		-- Hard wing beats in flight, spread wide while it roars
-		local spread = math.clamp((t - 3.4) / 0.6, 0, 1) * math.clamp((6 - t) / 0.3, 0, 1)
-		d.flap = (0.3 + 0.6 * math.sin(t * 10)) * (1 - spread) + (0.12 + 0.07 * math.sin(t * 3.2)) * spread
+		d.jaw = speed(JAWS, t) + (t > 4.45 and t < 5.4 and math.sin(t * 46) * 0.05 or 0)
+		-- Claws tucked in flight; while it roars they spread, and the body coils behind the winner
+		local coil = math.clamp((t - 2.5) / 1.7, 0, 1)
+		coil = coil * coil * coil * (coil * (coil * 6 - 15) + 10)
+		d.fold = 1 - coil
+		d.curl = coil
+		d.sway = 1 - 0.45 * coil
 		local eye, target, fov, roll
 		if setCamera then
 			local headNow = onRoad(travelled)
 			eye, target, fov, roll = shot(shots, t, { head = headNow })
 		end
-		d.reach = 0.35 + spread * 0.5 + math.sin(t * 3) * 0.05
-		local aim = seatCF * (eye or Vector3.new(0, 1.5, -5))
+		-- It stares down the table and roars at the losers, then turns on the lens.
+		local aim = seatCF * (t < 5.5 and Vector3.new(1.5, 3.5, -8) or eye or Vector3.new(0, 1.5, -5))
+		d.hold = t > 5.7 -- the coils stay behind when the head strikes
+		local turn = speed(AIM, t)
 		d:pose(function(back)
-			local p = onRoad(travelled - back)
-			-- Neck and chest hold firm; only the tail lashes.
-			local sway = math.clamp((back - 16) / 14, 0, 0.8)
-			local w = back * 0.32 - t * 5
-			return seatCF * (p + Vector3.new(math.sin(w) * 0.55, math.cos(w * 0.8) * 0.4, 0) * sway)
-		end, aim, speed(AIM, t))
+			return seatCF * onRoad(travelled - back)
+		end, dt, aim, turn * turn * (3 - 2 * turn))
+		blaze.heat = speed(HEAT, t)
+		blaze:step(dt)
 		throat.CFrame = d:mouth()
 		rim.CFrame = CFrame.lookAt((d.frame * CFrame.new(3, 6, -7)).Position, d.frame.Position)
 		sparks += dt
