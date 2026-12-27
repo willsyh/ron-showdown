@@ -1,0 +1,42 @@
+-- Asset ids. Sounds are free licensed effects from the Creator Store.
+--
+-- Textures and meshes are optional: with an empty id the game falls back to built-in particles,
+-- and meshes are built at runtime from Baked/Meshes. After uploading the files in /assets,
+-- paste their ids here.
+return {
+	textures = {
+		glow = "",
+		ring = "",
+		burst = "",
+		streak = "",
+		brush = "",
+		petal = "",
+		smoke = "",
+	},
+	meshes = {},
+	sounds = {
+		smack = { 9114125864, 9114126496, 9114126100, 9114125742, 9114126420, 9114126334 },
+		tap = { 9119982044, 9120917813 },
+		chips = { 9114551970, 9114551884 },
+		slam = { 9125654847 },
+		boom = { 1837830667 },
+		deepBoom = { 1837830263 },
+		whoosh = { 9120718279, 9126283592, 9126283272 },
+		gong = { 9125585526 },
+		gongLong = { 9114630421 },
+		chime = { 9119447936, 9119448154 },
+		sparkle = { 9126073001 },
+		roar = { 9113985604 },
+		screech = { 9117889959 },
+		growl = { 9120047949, 9120049293 },
+		motor = { 9114583503 },
+		latch = { 9118941667, 9118941971 },
+		fire = { 9114446852, 9114446277 },
+		thunder = { 9126099928 },
+		riser = { 9125626856 },
+		applause = { 9113137529 },
+		click = { 9119717523 },
+		coin = { 9113849011 },
+	},
+	music = { 9046864489, 9046863579, 9046863253 },
+}
