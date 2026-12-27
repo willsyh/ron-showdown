@@ -68,7 +68,7 @@ function ShopService.release(player)
 	owned[player] = nil
 end
 
--- What other players see on this player's side of the table.
+-- What this player wears, limited to what is theirs.
 function ShopService.equipped(player)
 	local p = DataService.get(player)
 	local out = table.clone(Catalog.defaults)
