@@ -58,7 +58,7 @@ Nothing is staked in any mode, including virtual chips, in line with Roblox's ru
 
 **Presentation**
 - 6 table skins, 6 tile sets and 7 win celebrations. Every cosmetic is visual only.
-- Celebrations are animated in Blender and baked to Luau keyframes. Yakuman wins summon a dragon.
+- Celebrations are animated in Blender and baked to Luau keyframes. Yakuman wins summon a dragon, a skinned mesh whose spine is posed in code every frame.
 - Tile faces are drawn from UI frames and text, and table textures are painted in code at runtime, so no image uploads are needed.
 - Emotes at the table, spectating, and AFK autoplay after two timeouts in a row.
 - UI in English and Indonesian, picked from the player's locale.
@@ -167,6 +167,7 @@ Meshes, particle textures and celebration clips are generated from scripts in [b
 
 ```sh
 blender -b --python blender/models.py          # meshes → assets/*.glb + Baked/Meshes
+python blender/dragon.py                       # assets/dragon.glb → rig, texture and Baked/Dragon (numpy, scipy, pillow, zstandard)
 blender -b --python blender/textures.py        # particle textures → assets/fx_*.png
 blender -b --python blender/celebrations.py    # win animations → Baked/Clips
 ```

@@ -118,7 +118,15 @@ local progressBack = new(
 )
 local progress = new("Frame", { Parent = progressBack, Size = US(0, 1) }, { Ui.corner(3) })
 
-function Hud.buildHall(onPlay, onShop, onLadder)
+function Hud.buildHall(onPlay, onShop, onLadder, onGuide)
+	Ui.button({
+		Parent = rankCard,
+		AnchorPoint = V2(0, 1),
+		Position = UO(0, -56),
+		Size = UO(236, 40),
+		Text = L("guide"),
+		FontFace = Ui.title,
+	}, "quiet", onGuide)
 	Ui.button({
 		Parent = rankCard,
 		AnchorPoint = V2(0, 1),
@@ -391,9 +399,115 @@ local menu = scaled(new("Frame", {
 	Parent = board,
 	AnchorPoint = V2(1, 0),
 	Position = U2(1, -20, 0, 62),
-	Size = UO(420, 40),
+	Size = UO(470, 40),
 	BackgroundTransparency = 1,
 }, { Ui.list(X, 8, Enum.HorizontalAlignment.Right) }))
+
+-- The coach: what to do now and why, with a marker over the tile it means.
+local coach = scaled(new("Frame", {
+	Parent = board,
+	AnchorPoint = V2(0.5, 1),
+	Position = U2(0.5, 0, 1, -146),
+	Size = UO(520, 86),
+	BackgroundColor3 = C.panel,
+	Visible = false,
+}, { Ui.corner(12), Ui.stroke(C.gold, 2) }))
+local coachTile = new("Frame", {
+	Parent = coach,
+	Position = UO(14, 15),
+	Size = UO(42, 56),
+	BackgroundTransparency = 1,
+})
+local coachDo = label({
+	Parent = coach,
+	Position = UO(62, 7),
+	Size = U2(1, -110, 0, 26),
+	TextSize = 21,
+	FontFace = Ui.title,
+	TextColor3 = C.gold,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+local coachWhy = label({
+	Parent = coach,
+	Position = UO(62, 33),
+	Size = U2(1, -110, 0, 24),
+	TextSize = 15,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextWrapped = true,
+})
+local marker = scaled(new("Frame", {
+	Parent = board,
+	AnchorPoint = V2(0.5, 1),
+	Size = UO(22, 22),
+	BackgroundTransparency = 1,
+	Visible = false,
+}, {
+	new("Frame", {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = US(0.5, 0.5),
+		Size = UO(16, 16),
+		Rotation = 45,
+		BackgroundColor3 = C.gold,
+	}, { Ui.stroke(C.ink, 2) }),
+}))
+local tileName = scaled(label({
+	Parent = board,
+	AnchorPoint = V2(0.5, 1),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UO(0, 26),
+	TextSize = 15,
+	FontFace = Ui.bold,
+	BackgroundColor3 = C.panel,
+	BackgroundTransparency = 0,
+	Visible = false,
+}, { Ui.corner(7), Ui.pad(10, 0) }))
+
+function Hud.buildCoach(onClose)
+	Ui.button({
+		Parent = coach,
+		AnchorPoint = V2(1, 0.5),
+		Position = U2(1, -10, 0.5, 0),
+		Size = UO(36, 36),
+		Text = "X",
+		TextSize = 15,
+	}, "quiet", onClose)
+end
+
+-- tip: { title, why, tile, set }, or nil to hide it. high: clear of a wide row of buttons.
+local hasTip = false
+function Hud.coach(tip, high)
+	hasTip = tip ~= nil
+	coach.Visible = hasTip and not looking
+	if not tip then
+		return
+	end
+	coachTile:ClearAllChildren()
+	if tip.tile then
+		TileFace.icon(coachTile, tip.tile, tip.set, 42)
+	end
+	local x = tip.tile and 70 or 18
+	coachDo.Position, coachWhy.Position = UO(x, 7), UO(x, 33)
+	coachDo.Size, coachWhy.Size = U2(1, -x - 56, 0, 26), U2(1, -x - 56, 0, 44)
+	coachDo.Text, coachWhy.Text = tip.title, tip.why
+	coach.Position = U2(0.5, 0, 1, high and -232 or -146)
+end
+
+-- Where the marker and the name of the raised tile hang, in screen pixels; nil hides them.
+function Hud.pointAt(at, nameAt, name)
+	at = at and at - Vector3.new(gui.AbsolutePosition.X, gui.AbsolutePosition.Y, 0)
+	nameAt = nameAt and nameAt - Vector3.new(gui.AbsolutePosition.X, gui.AbsolutePosition.Y, 0)
+	marker.Visible = at ~= nil
+	if at then
+		marker.Position = UO(at.X, at.Y - 4 - math.abs(math.sin(os.clock() * 4)) * 8)
+	end
+	tileName.Visible = nameAt ~= nil
+	if nameAt then
+		tileName.Position =
+			UO(nameAt.X, nameAt.Y - (at and math.abs(at.X - nameAt.X) < 4 and 36 or 6) * Hud.scale)
+		tileName.Text = name
+	end
+end
 
 -- The six emotes, over your tiles while you look at the others
 local emotes = scaled(new("Frame", {
@@ -431,6 +545,7 @@ function Hud.emotes(on)
 	-- The chat window takes every press over the player on the left, even where nothing of it shows.
 	looking = on
 	coreGui()
+	coach.Visible = hasTip and not on
 	waits.Visible = hasWaits and not on -- it would cover a face
 	-- The plates at the sides make room for the bubbles over the heads
 	Ui.tween(plates[2].frame, 0.35, { Position = U2(1, -20, on and 0.35 or 0.42, 0) })
@@ -505,7 +620,8 @@ RunService.PreRender:Connect(function()
 	end
 end)
 
-function Hud.buildTable(onLeave, onShop, onSound, onEmote)
+function Hud.buildTable(onLeave, onShop, onSound, onEmote, onGuide)
+	Ui.button({ Parent = menu, Size = UO(88, 38), Text = L("guide"), TextSize = 15 }, "quiet", onGuide)
 	Ui.button({ Parent = menu, Size = UO(80, 38), Text = L("emote"), TextSize = 15 }, "quiet", onEmote)
 	Ui.button({ Parent = menu, Size = UO(96, 38), Text = L("shop"), TextSize = 15 }, "quiet", onShop)
 	Ui.button({ Parent = menu, Size = UO(80, 38), Text = L("sound"), TextSize = 15 }, "quiet", onSound)
@@ -519,6 +635,7 @@ function Hud.setTable(on)
 	if not on then
 		Hud.actions({})
 		Hud.waits(nil)
+		Hud.coach(nil)
 		deadline = nil
 		timerBack.Visible = false
 	end
@@ -588,7 +705,7 @@ function Hud.hint(text, color)
 	hint.TextColor3 = color or C.paper
 end
 
--- list: { label, kind, tiles, set, run }
+-- list: { label, kind, tiles, set, run, tip }; tip: the coach means this one
 function Hud.actions(list)
 	for _, c in actions:GetChildren() do
 		if c:IsA("GuiObject") then
@@ -621,6 +738,11 @@ function Hud.actions(list)
 				local icon = TileFace.icon(b, id, a.set, 32)
 				icon.Position = U2(0, 74 + (k - 1) * 35, 0.5, -21)
 			end
+		end
+		if a.tip then
+			local ring = b:FindFirstChildOfClass("UIStroke") or Ui.stroke(C.gold, 3)
+			ring.Color, ring.Thickness = a.kind == "primary" and C.paper or C.gold, 4
+			ring.Parent = b
 		end
 		local scale = b:FindFirstChildOfClass("UIScale")
 		scale.Scale = 0.7

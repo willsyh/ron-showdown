@@ -14,6 +14,7 @@ local NAMES = {
 	"Buy", -- client: slot, id
 	"Toast", -- server: key, args
 	"Ready", -- client: finished loading
+	"Coach", -- client: true or false, whether the coach helps
 	"Ladder", -- client: asks; server: the ladder and your place on it
 	"Emote", -- to server: index, target seat; to clients: table, seat, index, target seat
 }

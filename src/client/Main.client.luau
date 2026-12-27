@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Layout = require(Shared.Layout)
 local Tiles = require(Shared.Mahjong.Tiles)
+local Coach = require(Shared.Coach)
 local Shanten = require(Shared.Mahjong.Shanten)
 
 local MeshLibrary = require("./MeshLibrary")
@@ -18,12 +19,14 @@ require("./Materials").prepare()
 task.spawn(function()
 	require("./Room").dress(workspace:WaitForChild("Hall"))
 end)
+task.spawn(require("./Dragon").load)
 local TableView = require("./TableView")
 local Celebration = require("./Celebration")
 local Emotes = require("./Emotes")
 local Hud = require("./Hud")
 local Shop = require("./Shop")
 local Ladder = require("./Ladder")
+local Guide = require("./Guide")
 local Audio = require("./Audio")
 local Fx = require("./Fx")
 local Ui = require("./Ui")
@@ -180,6 +183,7 @@ camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitCamera)
 local function send(move)
 	legal = nil
 	riichiMode = false
+	Hud.coach(nil)
 	Hud.actions({})
 	Hud.hint(nil)
 	Hud.waits(nil)
@@ -303,82 +307,168 @@ local function setRiichi(on)
 	present()
 end
 
+-- The coach only helps where nothing is at stake.
+local coaching = false
+local newcomer = false -- has not finished a match yet
+local advice, advisedFor
+local function advise(v)
+	if not coaching or v.mode ~= "classic" or not legal or v.seats[v.you].auto then
+		return nil
+	end
+	if advisedFor ~= v then
+		local ok, tip = pcall(Coach.advise, v)
+		if not ok then
+			warn("[Coach] " .. tostring(tip))
+		end
+		advice, advisedFor = ok and tip or nil, v
+	end
+	return advice
+end
+local function showAdvice(tip, set, buttons)
+	if not tip then
+		Hud.coach(nil)
+		return
+	end
+	local what = tip.riichi and not riichiMode and "do_riichi" or "do_" .. tip.type
+	local why = L("why_" .. tip.why)
+	if tip.steps and tip.steps > 0 and tip.why ~= "locked" then
+		why ..= " " .. L("steps", tip.steps)
+	end
+	Hud.coach({
+		title = tip.tile and L(what, Locale.tile(Tiles.kind(tip.tile))) or L(what),
+		why = why,
+		tile = tip.tile,
+		set = set,
+	}, buttons > 2)
+end
+
 -- Offers exactly the moves the server said are legal.
 present = function()
 	local v = mine and mine.view
 	if not v or not legal then
+		Hud.coach(nil)
 		Hud.actions({})
 		return
 	end
 	local set = v.seats[v.you].look.tileSet
 	local out = {}
-	local function add(text, kind, run, tiles)
-		table.insert(out, { label = text, kind = kind, run = run, tiles = tiles, set = set })
+	local function add(id, text, kind, run, tiles)
+		table.insert(out, { id = id, label = text, kind = kind, run = run, tiles = tiles, set = set })
+	end
+	local tip = advise(v)
+	-- Rings the button the coach means.
+	local function finish()
+		for _, a in out do
+			a.tip = tip ~= nil
+				and a.id == (tip.riichi and "riichi" or tip.type)
+				and (not tip.tiles or a.tiles == tip.tiles)
+		end
+		showAdvice(tip, set, #out)
+		Hud.actions(out)
 	end
 	if riichiMode then
-		Hud.hint(L("riichiPick"), Ui.color.gold)
-		add(L("cancel"), "quiet", function()
+		Hud.hint(not tip and L("riichiPick") or nil, Ui.color.gold)
+		add("cancel", L("cancel"), "quiet", function()
 			setRiichi(false)
 		end)
-		Hud.actions(out)
+		finish()
 		return
 	end
 	Hud.hint(nil)
 	if legal.discards then
 		if legal.kyuushu then
-			add(L("kyuushu"), "quiet", function()
+			add("kyuushu", L("kyuushu"), "quiet", function()
 				send({ type = "kyuushu" })
 			end)
 		end
 		for _, k in legal.ankan do
-			add(L("kan"), "quiet", function()
+			add("ankan", L("kan"), "quiet", function()
 				send({ type = "ankan", kind = k })
 			end, { k * 4 })
 		end
 		for _, id in legal.kakan do
-			add(L("kan"), "quiet", function()
+			add("kakan", L("kan"), "quiet", function()
 				send({ type = "kakan", tile = id })
 			end, { id })
 		end
 		if #legal.riichi > 0 then
-			add(L("riichi"), "primary", function()
+			add("riichi", L("riichi"), "primary", function()
 				setRiichi(true)
 			end)
 		end
 		if legal.tsumo then
-			add(L("tsumo"), "danger", function()
+			add("tsumo", L("tsumo"), "danger", function()
 				send({ type = "tsumo" })
 			end)
 		end
 	else
-		add(L("pass"), "quiet", function()
+		add("pass", L("pass"), "quiet", function()
 			send({ type = "pass" })
 		end)
 		for _, pair in legal.chi do
-			add(L("chi"), "quiet", function()
+			add("chi", L("chi"), "quiet", function()
 				send({ type = "chi", tiles = pair })
 			end, pair)
 		end
 		for _, pair in legal.pon do
-			add(L("pon"), "primary", function()
+			add("pon", L("pon"), "primary", function()
 				send({ type = "pon", tiles = pair })
 			end, pair)
 		end
 		if legal.minkan then
-			add(L("kan"), "primary", function()
+			add("minkan", L("kan"), "primary", function()
 				send({ type = "minkan" })
 			end)
 		end
 		if legal.ron then
-			add(L("ron"), "danger", function()
+			add("ron", L("ron"), "danger", function()
 				send({ type = "ron" })
 			end)
 		end
 	end
-	Hud.actions(out)
+	finish()
+end
+
+-- Hangs the marker over the tile to discard and names the one that is raised.
+local function drawPointer()
+	local v = mine and mine.view
+	if not v or not v.you or not coaching or v.mode ~= "classic" or cinematic or look.k > 0 then
+		Hud.pointAt(nil)
+		return
+	end
+	local function top(id)
+		local t = id and mine.known[id]
+		-- A tile that was just drawn is still on its way from the wall.
+		if not t or not t.own or t.goal and (t.goal.Position - t.cf.Position).Magnitude > 0.4 then
+			return nil
+		end
+		return (camera:WorldToScreenPoint(t.cf * Vector3.new(0, 0.7 * U, 0)))
+	end
+	local tip = legal and advisedFor == v and advice
+	Hud.pointAt(
+		tip and top(tip.tile) or nil,
+		os.clock() > dealtAt and top(hovered) or nil,
+		hovered and Locale.tile(Tiles.kind(hovered))
+	)
+end
+
+local function setCoaching(on, save)
+	coaching, advisedFor = on, nil
+	Guide.setCoach(on)
+	present()
+	if save then
+		Net.Coach:FireServer(on)
+		if on and mine and mine.view and mine.view.mode ~= "classic" then
+			Hud.toast(L("coachClassic"))
+		end
+	end
 end
 
 ---------------------------------------------------------------- pointer, keyboard, gamepad
+
+local function covered()
+	return Shop.isOpen() or Guide.isOpen()
+end
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -404,7 +494,7 @@ UserInputService.InputChanged:Connect(function(input, processed)
 	if
 		input.UserInputType == Enum.UserInputType.MouseMovement
 		and mine
-		and not Shop.isOpen()
+		and not covered()
 		and os.clock() > dealtAt
 	then
 		cursor = nil
@@ -433,7 +523,7 @@ local function personAt(point)
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or not mine or Shop.isOpen() then
+	if processed or not mine or covered() then
 		return
 	end
 	local touch = input.UserInputType == Enum.UserInputType.Touch
@@ -493,7 +583,7 @@ bind("Next", { Enum.KeyCode.Right, Enum.KeyCode.D, Enum.KeyCode.DPadRight }, fun
 	step(1)
 end)
 bind("Discard", { Enum.KeyCode.Return, Enum.KeyCode.Space, Enum.KeyCode.ButtonX }, function()
-	if hovered then
+	if hovered and not covered() then
 		discard(hovered)
 	end
 end)
@@ -531,6 +621,7 @@ local function onSeat()
 	end
 	context.Enabled = mine ~= nil
 	Hud.setHall(mine == nil)
+	Guide.offer(newcomer and mine == nil)
 	if mine and Ladder.isOpen() then
 		Ladder.close()
 	end
@@ -639,6 +730,7 @@ local function finishRound(view, v, result, token)
 	end
 	if seated then
 		legal = nil
+		Hud.coach(nil)
 		Hud.actions({})
 		Hud.waits(nil)
 		Hud.timer(nil)
@@ -843,6 +935,12 @@ Net.Profile.OnClientEvent:Connect(function(p)
 	Hud.profile(p)
 	Shop.profile(p)
 	Ladder.profile(p)
+	local on = p.coach == "on" or p.coach == "auto" and p.matches < Config.COACH_MATCHES
+	if on ~= coaching then
+		setCoaching(on)
+	end
+	newcomer = p.coach == "auto" and p.matches == 0
+	Guide.offer(newcomer and mine == nil)
 end)
 Net.Emote.OnClientEvent:Connect(function(id, s, index, target)
 	local view = views[id]
@@ -871,11 +969,26 @@ RunService.PreRender:Connect(function()
 	for _, view in views do
 		view:step(t)
 	end
+	drawPointer()
 end)
 
 Hud.buildHall(function(mode)
 	Net.QuickPlay:FireServer(mode)
-end, Shop.open, Ladder.open)
+end, Shop.open, Ladder.open, Guide.open)
+Hud.buildCoach(function()
+	setCoaching(false, true)
+	Hud.toast(L("coachHidden"))
+end)
+Guide.setup({
+	start = function()
+		Net.QuickPlay:FireServer("classic")
+	end,
+	seated = function()
+		return mine ~= nil
+	end,
+}, function(on)
+	setCoaching(on, true)
+end)
 Hud.buildTable(
 	function()
 		Net.Leave:FireServer()
@@ -886,7 +999,8 @@ Hud.buildTable(
 	end,
 	function()
 		setLook(not look.on)
-	end
+	end,
+	Guide.open
 )
 local lastEmote = 0
 local function emote(index)

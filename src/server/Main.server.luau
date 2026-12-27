@@ -36,6 +36,14 @@ Net.Ready.OnServerEvent:Connect(function(player)
 	end
 end)
 
+Net.Coach.OnServerEvent:Connect(function(player, on)
+	local profile = DataService.get(player)
+	if profile and type(on) == "boolean" then
+		profile.coach = on and "on" or "off"
+		DataService.markDirty(player)
+	end
+end)
+
 local function onPlayer(player)
 	local profile = DataService.load(player)
 	if not profile then

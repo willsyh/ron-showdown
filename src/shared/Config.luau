@@ -23,6 +23,7 @@ return {
 	-- After this many timeouts in a row the seat plays itself until the player acts again.
 	AFK_AFTER = 2,
 	LOBBY_COUNTDOWN = 12,
+	COACH_MATCHES = 3, -- the coach helps in these first matches, until the player chooses
 	SPECTATE_DISTANCE = 75,
 
 	START_RATING = 1000,
@@ -53,7 +54,7 @@ return {
 		ace = 7.3,
 		queen = 8.7,
 	},
-	YAKUMAN_SECONDS = 7.5, -- the dragon
+	YAKUMAN_SECONDS = 10.6, -- the dragon
 	DEAL_SECONDS = 5.4, -- the table gathers, builds the wall and deals
 	SCORE_SECONDS = 9,
 

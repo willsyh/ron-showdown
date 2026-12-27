@@ -22,6 +22,23 @@ end
 
 local effects = bus(0.9)
 local musicBus = bus(0.16)
+
+-- The beast's own bus: more chest, less hiss, and the hall answering back.
+local beast = Instance.new("AudioFader")
+beast.Volume = 1
+beast.Parent = folder
+local tone = Instance.new("AudioEqualizer")
+tone.LowGain, tone.MidGain, tone.HighGain = 2, 0, -12
+tone.Parent = folder
+local echo = Instance.new("AudioReverb")
+echo.DryLevel, echo.WetLevel, echo.DecayTime = -80, -7, 3.2
+echo.Parent = folder
+for _, link in { { beast, tone }, { tone, effects }, { tone, echo }, { echo, effects } } do
+	local wire = Instance.new("Wire")
+	wire.SourceInstance, wire.TargetInstance = link[1], link[2]
+	wire.Parent = link[1]
+end
+local BEAST = { roar = true, roarDeep = true, roarThunder = true, snarl = true, growl = true }
 local muted = false
 local pools = {}
 
@@ -38,7 +55,7 @@ end
 for name, ids in Assets.sounds do
 	pools[name] = {}
 	for _, id in ids do
-		table.insert(pools[name], player(id, effects))
+		table.insert(pools[name], player(id, BEAST[name] and beast or effects))
 	end
 end
 
