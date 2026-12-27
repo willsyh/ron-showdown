@@ -1,0 +1,58 @@
+{
+  "name": "Ron Showdown",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
+    "SoundService": {
+      "$properties": {
+        "RespectFilteringEnabled": true
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false,
+        "FilteringEnabled": true
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.455,
+          0.392,
+          0.384
+        ],
+        "OutdoorAmbient": [
+          0.376,
+          0.337,
+          0.36
+        ],
+        "Brightness": 0,
+        "ClockTime": 17.7,
+        "ExposureCompensation": 0.15,
+        "GlobalShadows": true,
+        "LightingStyle": "Realistic"
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+/build/
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+*.blend1
+globalTypes.d.luau
+.claude/settings.local.json

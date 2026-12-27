@@ -1,0 +1,11 @@
+base: roblox
+globals:
+  require:
+    args:
+      - type: any
+  Content.fromUri:
+    args:
+      - type: string
+  Content.fromObject:
+    args:
+      - type: any
