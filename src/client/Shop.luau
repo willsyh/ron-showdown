@@ -275,6 +275,7 @@ local function previewCelebration(item)
 end
 
 local render
+local note -- who gets to see what is on sale here
 
 local function show(item)
 	chosen = item
@@ -313,6 +314,7 @@ end
 local SOURCES = { table = Catalog.tables, tileSet = Catalog.tileSets, celebration = Catalog.celebrations }
 
 render = function()
+	note.Text = L(slot == "celebration" and "seenByAll" or "seenByYou")
 	for _, c in tabs:GetChildren() do
 		if c:IsA("GuiObject") then
 			c:Destroy()
@@ -413,7 +415,7 @@ Ui.button(
 		Shop.close()
 	end
 )
-new("TextLabel", {
+note = new("TextLabel", {
 	Parent = box,
 	AnchorPoint = V2(1, 0),
 	Position = U2(1, -84, 0, 20),
@@ -422,7 +424,6 @@ new("TextLabel", {
 	TextXAlignment = Enum.TextXAlignment.Right,
 	TextSize = 15,
 	TextColor3 = C.muted,
-	Text = L("fairPlay"),
 })
 
 function Shop.open()
@@ -441,6 +442,16 @@ end
 
 function Shop.isOpen()
 	return root.Visible
+end
+
+-- The table and tiles to draw for this player: what they chose, as long as it is theirs.
+function Shop.wearing()
+	local out = {}
+	for _, kind in { "table", "tileSet" } do
+		local item = Catalog.get(kind, profile.equipped[kind])
+		out[kind] = item and owns(item) and item.id or Catalog.defaults[kind]
+	end
+	return out
 end
 
 function Shop.profile(p)

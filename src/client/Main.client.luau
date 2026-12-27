@@ -276,7 +276,7 @@ local function showWaits(id)
 		Hud.waits(nil)
 		return
 	end
-	Hud.waits({ kinds = kinds, left = visibleLeft(v, kinds), furiten = furiten, set = me.look.tileSet })
+	Hud.waits({ kinds = kinds, left = visibleLeft(v, kinds), furiten = furiten, set = Hud.tileSet })
 end
 
 local function hover(id)
@@ -350,7 +350,7 @@ present = function()
 		Hud.actions({})
 		return
 	end
-	local set = v.seats[v.you].look.tileSet
+	local set = Hud.tileSet
 	local out = {}
 	local function add(id, text, kind, run, tiles)
 		table.insert(out, { id = id, label = text, kind = kind, run = run, tiles = tiles, set = set })
@@ -609,6 +609,15 @@ context.Parent = player:WaitForChild("PlayerGui")
 
 ---------------------------------------------------------------- sitting down and leaving
 
+-- Your table and tiles, where you sit, for your eyes only. The other tables keep the plain look of the house.
+local function dress()
+	local own = Shop.wearing()
+	Hud.tileSet = own.tileSet
+	if mine then
+		mine:dress(own)
+	end
+end
+
 local function onSeat()
 	local id = player:GetAttribute("TableId")
 	seat = player:GetAttribute("Seat")
@@ -626,6 +635,10 @@ local function onSeat()
 		Ladder.close()
 	end
 	Hud.seated(mine ~= nil)
+	dress()
+	if before and before ~= mine then
+		before:dress(require(Shared.Catalog).defaults)
+	end
 	if mine then
 		ownParts = {}
 		for _, d in character and character:GetDescendants() or {} do
@@ -647,6 +660,12 @@ local function onSeat()
 		Hud.closePanel()
 		Hud.waitingUntil(nil)
 		hideOwnCharacter(0)
+		-- The walking camera goes on from where it is told to look; a scene cut short may have left it under the table.
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local at = root.Position + Vector3.new(0, 1.5, 0)
+			camera.CFrame = CFrame.lookAt(at - root.CFrame.LookVector * 11 + Vector3.new(0, 4.5, 0), at)
+		end
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = 70
 		camera.CameraSubject = humanoid
@@ -765,7 +784,7 @@ local function finishRound(view, v, result, token)
 			return
 		end
 		local who = v.seats[win.seat]
-		local set = require(Shared.Catalog).get("tileSet", who.look.tileSet)
+		local set = require(Shared.Catalog).get("tileSet", view.look.tileSet)
 		if seated then
 			Hud.closePanel()
 			if i == 1 then
@@ -934,6 +953,7 @@ end)
 Net.Profile.OnClientEvent:Connect(function(p)
 	Hud.profile(p)
 	Shop.profile(p)
+	dress()
 	Ladder.profile(p)
 	local on = p.coach == "on" or p.coach == "auto" and p.matches < Config.COACH_MATCHES
 	if on ~= coaching then

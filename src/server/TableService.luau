@@ -172,7 +172,6 @@ function Table:summary()
 					userId = o.userId,
 					bot = o.bot or false,
 					rating = o.rating,
-					look = o.look,
 				}
 			or false
 	end
@@ -198,7 +197,8 @@ function Table:view(seat)
 			userId = o.userId,
 			bot = o.bot or false,
 			rating = o.rating,
-			look = o.look,
+			-- The win animation is for everyone. Table and tiles are not: each player sees only their own.
+			look = { celebration = o.look.celebration },
 			auto = o.auto or false,
 			hand = s == seat and r.hands[s] or nil,
 			count = #r.hands[s],

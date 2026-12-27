@@ -642,6 +642,8 @@ function Hud.setTable(on)
 end
 
 local doraKey
+Hud.tileSet = "ivory" -- what your own tiles look like, on every face the interface draws
+
 function Hud.view(v)
 	Hud.setPlates(true)
 	Hud.mode = v.mode
@@ -661,7 +663,7 @@ function Hud.view(v)
 			FontFace = Ui.bold,
 			TextColor3 = C.gold,
 		})
-		local set = v.you and v.seats[v.you].look.tileSet or "ivory"
+		local set = Hud.tileSet
 		for i = 1, 5 do
 			if v.dora[i] then
 				TileFace.icon(doraRow, v.dora[i], set, 38)
@@ -1043,7 +1045,7 @@ function Hud.score(win, v, onContinue, cancelled)
 		{ Parent = box, Position = UO(28, 62), Size = U2(1, -56, 0, 58), BackgroundTransparency = 1 },
 		{ Ui.list(X, 2) }
 	)
-	local set = seat.look.tileSet
+	local set = Hud.tileSet
 	for _, id in win.hand do
 		TileFace.icon(strip, id, set, 40)
 	end

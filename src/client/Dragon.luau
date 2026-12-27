@@ -178,23 +178,39 @@ local function buildSkin()
 		end
 		clock = breathe(clock)
 	end
-	-- The scales are drawn in the picture; read as height they catch the light. Flames stay smooth.
-	local normal = buffer.create(size * size * 4)
+	-- The scales are drawn in the picture; read as height they catch the light. Flames stay smooth. Half the size of
+	-- the picture is plenty, and leaves image memory for the tables.
+	local half = size // 2
+	local normal = buffer.create(half * half * 4)
 	local step = size // small
-	local function height(x, y)
-		local c = buffer.readu32(color, ((y % size) * size + x % size) * 4)
-		return (bit32.band(c, 255) * 0.7 + bit32.band(bit32.rshift(c, 8), 255) * 0.3) / 255
+	local heights = table.create(half * half, 0)
+	for y = 0, half - 1 do
+		for x = 0, half - 1 do
+			local sum = 0
+			for dy = 0, 1 do
+				for dx = 0, 1 do
+					local c = buffer.readu32(color, ((y * 2 + dy) * size + x * 2 + dx) * 4)
+					sum += bit32.band(c, 255) * 0.7 + bit32.band(bit32.rshift(c, 8), 255) * 0.3
+				end
+			end
+			heights[y * half + x + 1] = sum / 1020
+		end
+		clock = breathe(clock)
 	end
-	for y = 0, size - 1 do
-		for x = 0, size - 1 do
+	local function height(x, y)
+		return heights[y % half * half + x % half + 1]
+	end
+	for y = 0, half - 1 do
+		for x = 0, half - 1 do
 			local still = 1
-				- bit32.band(buffer.readu32(glow, ((y // step) * small + x // step) * 4), 255) / 255
-			local nx = math.clamp((height(x - 1, y) - height(x + 1, y)) * 2.6 * still, -1, 1)
-			local ny = math.clamp((height(x, y + 1) - height(x, y - 1)) * 2.6 * still, -1, 1)
+				- bit32.band(buffer.readu32(glow, ((y * 2 // step) * small + x * 2 // step) * 4), 255)
+					/ 255
+			local nx = math.clamp((height(x - 1, y) - height(x + 1, y)) * 2.2 * still, -1, 1)
+			local ny = math.clamp((height(x, y + 1) - height(x, y - 1)) * 2.2 * still, -1, 1)
 			local l = 1 / math.sqrt(nx * nx + ny * ny + 1)
 			buffer.writeu32(
 				normal,
-				(y * size + x) * 4,
+				(y * half + x) * 4,
 				math.round((nx * l * 0.5 + 0.5) * 255)
 					+ math.round((ny * l * 0.5 + 0.5) * 255) * 256
 					+ math.round((l * 0.5 + 0.5) * 255) * 65536
@@ -234,7 +250,7 @@ local function buildSkin()
 	end
 	local skin = AssetService:CreateSurfaceAppearanceAsync({
 		ColorMap = image(size, color),
-		NormalMap = image(size, normal),
+		NormalMap = image(half, normal),
 		RoughnessMap = image(small, rough),
 		EmissiveMask = image(small, glow),
 	})

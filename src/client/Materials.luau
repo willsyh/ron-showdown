@@ -3,6 +3,7 @@
 -- and ivory. Nothing is uploaded. Until a texture is ready, or if a game does not allow the image
 -- APIs, parts simply keep their built-in material.
 local AssetService = game:GetService("AssetService")
+local CollectionService = game:GetService("CollectionService")
 local UserInputService = game:GetService("UserInputService")
 
 local Materials = {}
@@ -365,7 +366,52 @@ local function image(size, data, step)
 		error("no image memory left")
 	end
 	im:WritePixelsBuffer(Vector2.zero, Vector2.new(size, size), data)
-	return Content.fromObject(im)
+	return Content.fromObject(im), im
+end
+
+-- A surface lives as long as its images do, and Roblox gives a client only so much memory for them. So when it runs
+-- out, the skin painted longest ago that nothing in the game wears any more makes room.
+local shelf = {} -- { key, images }, oldest first; the hall's own surfaces are not on it
+local function makeRoom()
+	for i, entry in shelf do
+		if #CollectionService:GetTagged("Skin_" .. entry.key) == 0 then
+			table.remove(shelf, i)
+			cache[entry.key] = nil
+			for _, im in entry.images do
+				im:Destroy()
+			end
+			for key, state in cache do
+				if state == false then
+					cache[key] = nil -- failed for want of room; may be asked for again
+				end
+			end
+			return true
+		end
+	end
+	return false
+end
+
+-- plan: { name = { size, data, step } }. Returns the contents by name, and the images behind them.
+local function images(plan)
+	while true do
+		local maps, made = {}, {}
+		local ok, err = pcall(function()
+			for name, p in plan do
+				local content, im = image(p[1], p[2], p[3])
+				maps[name] = content
+				table.insert(made, im)
+			end
+		end)
+		if ok then
+			return maps, made
+		end
+		for _, im in made do
+			im:Destroy()
+		end
+		if not makeRoom() then
+			error(err, 0)
+		end
+	end
 end
 
 local function paint(job)
@@ -376,6 +422,7 @@ local function paint(job)
 		buffer.create(size * size * 4),
 		buffer.create(size * size * 4)
 	local height = buffer.create(size * size * 4)
+	local shiny = false
 	local function byte(v)
 		return clamp(floor(v * 255 + 0.5), 0, 255)
 	end
@@ -388,6 +435,7 @@ local function paint(job)
 			buffer.writeu32(rough, at, byte(ro) * 65793 + 4278190080)
 			buffer.writeu32(metal, at, byte(me) * 65793 + 4278190080)
 			buffer.writef32(height, at, h)
+			shiny = shiny or me > 0
 		end
 		if os.clock() - clock > 0.006 then
 			task.wait()
@@ -417,12 +465,14 @@ local function paint(job)
 			clock = os.clock()
 		end
 	end
-	local maps = {
-		color = image(size, color),
-		normal = image(size, normal),
-		rough = image(size, rough, 2),
-		metal = image(size, metal, 2),
-	}
+	local maps, made = images({
+		color = { size, color },
+		-- The big ones, cloth and floors, keep their relief at half size: two fine tables must fit side by side, the
+		-- one you sit at and the one you look at in the shop.
+		normal = { size, normal, size >= 1024 and 2 or 1 },
+		rough = { size, rough, 2 },
+		metal = shiny and { size, metal, 2 } or nil,
+	})
 	if job.tiled then
 		return AssetService:CreateTextureAsync({
 			TextureContent = maps.color,
@@ -431,12 +481,15 @@ local function paint(job)
 			MetalnessMapContent = maps.metal,
 		})
 	end
-	return AssetService:CreateSurfaceAppearanceAsync({
+	local surface = AssetService:CreateSurfaceAppearanceAsync({
 		ColorMap = maps.color,
 		NormalMap = maps.normal,
 		RoughnessMap = maps.rough,
 		MetalnessMap = maps.metal,
 	})
+	surface:AddTag("Skin_" .. job.key) -- its clones carry it too, which shows whether anything still wears it
+	table.insert(shelf, { key = job.key, images = made })
+	return surface
 end
 
 local function work()
