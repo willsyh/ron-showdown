@@ -772,7 +772,7 @@ end
 function Celebration.play(view, win, seatView, opts)
 	local id = seatView.look.celebration
 	local clip = Clips.get(id)
-	local set = Catalog.get("tileSet", seatView.look.tileSet)
+	local set = Catalog.get("tileSet", view.look.tileSet)
 	local seatCF = view:seatCF(win.seat)
 	local power = TIER[win.result.limit or ""] or 1
 	local yakuman = win.result.limit == "yakuman"
@@ -785,7 +785,7 @@ function Celebration.play(view, win, seatView, opts)
 	local function take(tileId, index)
 		local t = view.known[tileId]
 		if not t then
-			t = TableView.newTile(view.tileFolder, seatView.look.tileSet, tileId)
+			t = TableView.newTile(view.tileFolder, view.look.tileSet, tileId)
 			local source = hidden[math.min(index, #hidden)]
 			t:place(source and source.cf or seatCF * Layout.hand(index, n, #win.melds))
 			view.known[tileId] = t

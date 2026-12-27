@@ -767,9 +767,28 @@ function TableView.new(id, center)
 	self.wall = {} -- [draw order] = Tile
 	self.sticks = {}
 	self.locked = false
+	self.look = Catalog.defaults
 	buildConsole(self)
-	self:setSkin("classic")
+	self:setSkin(self.look.table)
 	return self
+end
+
+-- look: { table, tileSet }. Everybody sees tables and tiles in a look of their own; nobody else's is ever drawn.
+-- The table changes at once, tiles already out change with the next update.
+function TableView:dress(look)
+	self.look = look
+	self:setSkin(look.table)
+end
+
+-- The tile itself, or its double when it still wears another set.
+function TableView:_dressed(t)
+	if t.set == self.look.tileSet then
+		return t
+	end
+	local fresh: any = newTile(self.tileFolder, self.look.tileSet, t.id)
+	fresh:place(t.cf)
+	t:destroy()
+	return fresh
 end
 
 -- Lowers the wall through the felt so nothing stands between the camera and the winning hand.
@@ -845,9 +864,15 @@ function TableView:_wall(v, dealing)
 		local t = self.wall[i]
 		if want then
 			local seat, cf = Layout.wall(i, v.dealer)
-			local setId = v.seats[seat].look.tileSet
-			if not t then
-				t = newTile(self.tileFolder, setId)
+			if t then
+				local fresh = self:_dressed(t)
+				if fresh ~= t then -- one still on its way out of the table would stop where it was
+					fresh:place(self:seatCF(seat) * cf * CFrame.Angles(t.id and math.pi or 0, 0, 0))
+				end
+				t = fresh
+				self.wall[i] = t
+			else
+				t = newTile(self.tileFolder, self.look.tileSet)
 				self.wall[i] = t
 				local goal = self:seatCF(seat) * cf
 				if dealing then
@@ -894,13 +919,15 @@ function TableView:_rackLayout(seatView)
 	self.rack.slots = #seatView.hand + 0.5 + (melds > 0 and melds + 0.5 + #seatView.melds * 0.3 or 0)
 end
 
-function TableView:_known(id, setId, spawnAt)
+function TableView:_known(id, spawnAt)
 	local t = self.known[id]
-	if not t then
-		t = newTile(self.tileFolder, setId, id)
+	if t then
+		t = self:_dressed(t)
+	else
+		t = newTile(self.tileFolder, self.look.tileSet, id)
 		t:place(spawnAt)
-		self.known[id] = t
 	end
+	self.known[id] = t
 	return t
 end
 
@@ -926,7 +953,6 @@ function TableView:apply(v, events)
 		self:_runTable(collecting)
 	end
 	self.view = v
-	self:setSkin(self:_skinFor(v))
 	self:_console(v)
 	if self.locked then
 		return
@@ -941,7 +967,6 @@ function TableView:apply(v, events)
 	for s = 1, 4 do
 		local seat = v.seats[s]
 		local base = self:seatCF(s)
-		local set = seat.look.tileSet
 		local melds = #seat.melds
 		local order = (s - v.dealer) % 4
 		local handCenter = base * Layout.hand(math.max(1, seat.count // 2), math.max(1, seat.count), melds)
@@ -968,7 +993,7 @@ function TableView:apply(v, events)
 				if isNew and #self.hidden[s] > 0 then
 					from = self.hidden[s][d.tsumogiri and #self.hidden[s] or math.random(#self.hidden[s])].cf
 				end
-				local t = self:_known(d.tile, set, from)
+				local t = self:_known(d.tile, from)
 				local goal = base * Layout.pond(index, riichiAt)
 				if discarded and discarded.tile == d.tile then
 					local hard = discarded.riichi
@@ -977,7 +1002,7 @@ function TableView:apply(v, events)
 						spin = hard and 1 or 0,
 						ease = "slam",
 						done = function()
-							self:_landed(goal, hard, Catalog.get("tileSet", set))
+							self:_landed(goal, hard, Catalog.get("tileSet", self.look.tileSet))
 						end,
 					})
 				else
@@ -992,7 +1017,7 @@ function TableView:apply(v, events)
 			for _, m in seat.melds do
 				for i, id in m.tiles do
 					wanted[id] = true
-					local t = self:_known(id, set, handCenter)
+					local t = self:_known(id, handCenter)
 					local cf = self:rackCF(slot)
 					if m.type == "kakan" and i == 4 then
 						cf = self:rackCF(slot - 2, 0.62) * CFrame.new(0, 0, 0.1)
@@ -1008,7 +1033,7 @@ function TableView:apply(v, events)
 		else
 			for _, p in Layout.melds(seat.melds, s) do
 				wanted[p.id] = true
-				local t = self:_known(p.id, set, handCenter)
+				local t = self:_known(p.id, handCenter)
 				t:move(base * p.cf, 0.32, { arc = 0.5, ease = "slam" })
 			end
 		end
@@ -1023,7 +1048,7 @@ function TableView:apply(v, events)
 			for i, id in seat.hand do
 				wanted[id] = true
 				local isNew = not self.known[id]
-				local t: any = self:_known(id, set, self:_wallSpot(drew and v.cursor - 1 or i * 2, v.dealer))
+				local t: any = self:_known(id, self:_wallSpot(drew and v.cursor - 1 or i * 2, v.dealer))
 				local gap = v.drawn and i == n
 				t.slot = i + (gap and 0.5 or 0)
 				t.own = true
@@ -1052,18 +1077,14 @@ function TableView:apply(v, events)
 				gone:destroy()
 			end
 			while #list < seat.count do
-				local t = newTile(self.tileFolder, set)
+				local t = newTile(self.tileFolder, self.look.tileSet)
 				t:place(self:_wallSpot(drew and v.cursor - 1 or #list * 2 + s, v.dealer))
 				table.insert(list, t)
 			end
 			local gapped = v.hasDrawn and v.turn == s
 			for i, t in list do
-				if t.set ~= set then
-					local fresh = newTile(self.tileFolder, set)
-					fresh:place(t.cf)
-					t:destroy()
-					list[i], t = fresh, fresh
-				end
+				t = self:_dressed(t)
+				list[i] = t
 				local count = gapped and seat.count - 1 or seat.count
 				local goal = base * Layout.hand(i, math.max(count, 1), melds, gapped and i == seat.count)
 				if dealing then
@@ -1137,23 +1158,6 @@ function Tile:shade(dim)
 	self.dim = dim
 	local set = Catalog.get("tileSet", self.set)
 	Ui.tween(self.body, 0.15, { Color = dim and set.body:Lerp(Color3.new(0, 0, 0), 0.5) or set.body })
-end
-
--- Your own table when you bought one; otherwise whoever leads the match sets the look.
-function TableView:_skinFor(v)
-	if v.you then
-		local mine = v.seats[v.you].look.table
-		if mine ~= Catalog.defaults.table then
-			return mine
-		end
-	end
-	local best = 1
-	for s = 2, 4 do
-		if v.seats[s].score > v.seats[best].score then
-			best = s
-		end
-	end
-	return v.seats[best].look.table
 end
 
 -- Stands your own hand on the felt while the camera is somewhere else; in the rack it would hang in the air.

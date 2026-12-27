@@ -57,7 +57,7 @@ Nothing is staked in any mode, including virtual chips, in line with Roblox's ru
 - Profiles (rating, wins, best hand, owned items) save to DataStores.
 
 **Presentation**
-- 6 table skins, 6 tile sets and 7 win celebrations. Every cosmetic is visual only.
+- 6 table skins, 6 tile sets and 7 win celebrations. Every cosmetic is visual only. Tables and tiles are drawn in the viewer's own skins, so nobody sees another player's; win celebrations are seen by the whole table.
 - Celebrations are animated in Blender and baked to Luau keyframes. Yakuman wins summon a dragon, a skinned mesh whose spine is posed in code every frame.
 - Tile faces are drawn from UI frames and text, and table textures are painted in code at runtime, so no image uploads are needed.
 - Emotes at the table, spectating, and AFK autoplay after two timeouts in a row.
